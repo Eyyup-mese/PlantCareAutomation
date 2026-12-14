@@ -62,7 +62,55 @@ namespace PlantCareAutomation.Business
             context.Plants.Update(plant);
             context.SaveChanges();
         }
+        // Id'ye göre tek bir bitkiyi getirir (Düzenleme formu için)
+        public Plant? GetPlantById(int plantId)
+        {
+            using var context = new PlantCareDbContext();
+            return context.Plants
+                .Include(p => p.CareLogs)
+                .FirstOrDefault(p => p.Id == plantId);
+        }
 
+        // İş Kuralı Motoru: Aktif sulama stratejisine göre gecikme gününü hesaplar
+        // ve bitkinin sağlık durumunu otomatik günceller
+        public int EvaluateAndSyncHealthStatuses()
+        {
+            using var context = new PlantCareDbContext();
+            var plants = context.Plants.ToList();
+            int updatedCount = 0;
+
+            foreach (var plant in plants)
+            {
+                DateTime nextWater = _wateringStrategy.CalculateNextDate(plant);
+                int daysOverdue = (DateTime.Now.Date - nextWater.Date).Days;
+
+                string targetStatus = plant.HealthStatus;
+
+                // Kullanıcı manuel "Tedavi Altında" işaretlemediyse gecikmeye göre otomatik durum ata
+                if (plant.HealthStatus != "Tedavi Altında")
+                {
+                    if (daysOverdue >= 4)
+                        targetStatus = "Kritik";
+                    else if (daysOverdue >= 1)
+                        targetStatus = "Dikkat Gerektiriyor";
+                    else
+                        targetStatus = "Sağlıklı";
+                }
+
+                if (plant.HealthStatus != targetStatus)
+                {
+                    plant.HealthStatus = targetStatus;
+                    updatedCount++;
+                }
+            }
+
+            if (updatedCount > 0)
+            {
+                context.SaveChanges();
+            }
+
+            return updatedCount;
+        }
         // Bitkiyi siler
         public void DeletePlant(int plantId)
         {

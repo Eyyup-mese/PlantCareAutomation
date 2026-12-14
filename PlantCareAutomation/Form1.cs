@@ -93,6 +93,14 @@ namespace PlantCareAutomation
             };
             btnAddPlant.Click += BtnAddPlant_Click;
 
+            var btnEditPlant = new SimpleButton
+            {
+                Text = "✏ Düzenle",
+                Size = new Size(105, 32),
+                Margin = new Padding(0, 0, 8, 0)
+            };
+            btnEditPlant.Click += (s, e) => OpenEditPlantDialog();
+
             var btnWaterNow = new SimpleButton
             {
                 Text = "💧 Sulama Yap",
@@ -127,7 +135,7 @@ namespace PlantCareAutomation
 
             topPanel.Controls.AddRange(new Control[]
             {
-                lblSeason, _cmbSeasonStrategy, btnAddPlant, btnWaterNow, btnFertilize, btnDeletePlant, btnExportExcel
+                lblSeason, _cmbSeasonStrategy, btnAddPlant, btnEditPlant, btnWaterNow, btnFertilize, btnDeletePlant, btnExportExcel
             });
 
             // 2. ALT DURUM BARI (Canlı İstatistik Özeti)
@@ -161,6 +169,7 @@ namespace PlantCareAutomation
             _gridViewPlants.OptionsView.EnableAppearanceEvenRow = true;
             _gridViewPlants.RowStyle += GridViewPlants_RowStyle;
             _gridViewPlants.FocusedRowChanged += (s, e) => LoadSelectedPlantLogs();
+            _gridViewPlants.DoubleClick += (s, e) => OpenEditPlantDialog();
             splitMain.Panel1.Controls.Add(_gridPlants);
 
             // SAĞ PANEL: Üstte AI Doktoru, Ortada Grafik, Altta Bakım Geçmişi
@@ -175,7 +184,7 @@ namespace PlantCareAutomation
             rightLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 30f)); // DevExpress ChartControl
             rightLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 26f)); // CareLogs Tablosu
 
-            // Sağ-Üst: Gemini AI Bitki Doktoru Kutusu (Dock tabanlı esnek yerleşim)
+            // Sağ-Üst: Gemini AI Bitki Doktoru Kutusu
             var grpAi = new GroupControl
             {
                 Text = "🤖 Gemini AI Bitki Doktoru ve Bakım Asistanı",
@@ -223,7 +232,6 @@ namespace PlantCareAutomation
             _txtAiResult.Properties.ReadOnly = true;
             _txtAiResult.Properties.NullValuePrompt = "AI teşhis ve bakım reçetesi burada görüntülenecek...";
 
-            // WinForms Dock sıralaması: En alttan üste doğru eklenir
             grpAi.Controls.Add(_txtAiResult);
             grpAi.Controls.Add(_txtSymptom);
             grpAi.Controls.Add(aiTopRow);
@@ -260,9 +268,10 @@ namespace PlantCareAutomation
 
         private void RefreshPlantGrid()
         {
+            _plantManager.EvaluateAndSyncHealthStatuses();
+
             var plants = _plantManager.GetAllPlants();
 
-            // Grid için polimorfik hesaplamaları içeren görünüm modeli (ViewModel) oluştur
             var displayList = plants.Select(p =>
             {
                 DateTime nextWater = _plantManager.GetNextWateringDate(p);
@@ -300,7 +309,6 @@ namespace PlantCareAutomation
             if (_gridViewPlants.Columns["KalanGun"] != null) _gridViewPlants.Columns["KalanGun"].Visible = false;
             _gridViewPlants.BestFitColumns();
 
-            // Alt İstatistik Özeti
             int overdueCount = displayList.Count(x => x.KalanGun < 0);
             int todayCount = displayList.Count(x => x.KalanGun == 0);
             _lblSummaryStats.Text =
@@ -335,12 +343,12 @@ namespace PlantCareAutomation
             {
                 if (row.KalanGun < 0)
                 {
-                    e.Appearance.BackColor = Color.FromArgb(255, 235, 238); // Açık kırmızı (Gecikmiş)
+                    e.Appearance.BackColor = Color.FromArgb(255, 235, 238);
                     e.Appearance.ForeColor = Color.DarkRed;
                 }
                 else if (row.KalanGun == 0)
                 {
-                    e.Appearance.BackColor = Color.FromArgb(255, 248, 225); // Açık sarı (Bugün)
+                    e.Appearance.BackColor = Color.FromArgb(255, 248, 225);
                 }
             }
         }
@@ -420,6 +428,26 @@ namespace PlantCareAutomation
             if (addForm.ShowDialog(this) == DialogResult.OK && addForm.CreatedPlant != null)
             {
                 _plantManager.AddPlant(addForm.CreatedPlant);
+                RefreshPlantGrid();
+            }
+        }
+
+        private void OpenEditPlantDialog()
+        {
+            var selected = GetSelectedPlantDto();
+            if (selected == null)
+            {
+                XtraMessageBox.Show("Lütfen düzenlemek istediğiniz bitkiyi tablodan seçin.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            var plant = _plantManager.GetPlantById(selected.Id);
+            if (plant == null) return;
+
+            using var editForm = new UI.EditPlantForm(plant);
+            if (editForm.ShowDialog(this) == DialogResult.OK)
+            {
+                _plantManager.UpdatePlant(editForm.TargetPlant);
                 RefreshPlantGrid();
             }
         }
