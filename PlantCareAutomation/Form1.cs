@@ -30,6 +30,11 @@ namespace PlantCareAutomation
         private TextEdit _txtApiKey = null!;
         private SimpleButton _btnAskAi = null!;
 
+        // Gün 6: Arama ve Filtreleme Kontrolleri
+        private TextEdit _txtSearch = null!;
+        private ComboBoxEdit _cmbFilterCategory = null!;
+        private ComboBoxEdit _cmbFilterStatus = null!;
+
         public Form1()
         {
             InitializeComponent();
@@ -46,17 +51,17 @@ namespace PlantCareAutomation
         {
             Text = "Akıllı Bitki Bakım ve Takip Otomasyonu (OOP + DevExpress + Gemini AI)";
             WindowState = FormWindowState.Maximized;
-            MinimumSize = new Size(1200, 740);
+            MinimumSize = new Size(1240, 760);
             StartPosition = FormStartPosition.CenterScreen;
 
             Controls.Clear();
 
-            // 1. ÜST ARAÇ ÇUBUĞU (Otomatik hizalı FlowLayoutPanel ile çakışmasız düzen)
+            // 1. ÜST ARAÇ ÇUBUĞU (Strateji Seçimi ve Ana İşlem Butonları)
             var topPanel = new FlowLayoutPanel
             {
                 Dock = DockStyle.Top,
-                Height = 56,
-                Padding = new Padding(12, 11, 12, 8),
+                Height = 54,
+                Padding = new Padding(12, 10, 12, 6),
                 WrapContents = false,
                 AutoScroll = true
             };
@@ -71,8 +76,8 @@ namespace PlantCareAutomation
 
             _cmbSeasonStrategy = new ComboBoxEdit
             {
-                Size = new Size(240, 28),
-                Margin = new Padding(0, 2, 16, 0)
+                Size = new Size(235, 28),
+                Margin = new Padding(0, 2, 14, 0)
             };
             _cmbSeasonStrategy.Properties.Items.AddRange(new object[]
             {
@@ -86,9 +91,9 @@ namespace PlantCareAutomation
 
             var btnAddPlant = new SimpleButton
             {
-                Text = "+ Yeni Bitki Ekle",
-                Size = new Size(135, 32),
-                Margin = new Padding(0, 0, 8, 0),
+                Text = "+ Yeni Bitki",
+                Size = new Size(110, 32),
+                Margin = new Padding(0, 0, 6, 0),
                 Appearance = { BackColor = Color.FromArgb(46, 125, 50), ForeColor = Color.White, Font = new Font("Segoe UI", 9f, FontStyle.Bold) }
             };
             btnAddPlant.Click += BtnAddPlant_Click;
@@ -96,49 +101,141 @@ namespace PlantCareAutomation
             var btnEditPlant = new SimpleButton
             {
                 Text = "✏ Düzenle",
-                Size = new Size(105, 32),
-                Margin = new Padding(0, 0, 8, 0)
+                Size = new Size(95, 32),
+                Margin = new Padding(0, 0, 6, 0)
             };
             btnEditPlant.Click += (s, e) => OpenEditPlantDialog();
 
             var btnWaterNow = new SimpleButton
             {
-                Text = "💧 Sulama Yap",
-                Size = new Size(125, 32),
-                Margin = new Padding(0, 0, 8, 0)
+                Text = "💧 Sulama",
+                Size = new Size(95, 32),
+                Margin = new Padding(0, 0, 6, 0)
             };
             btnWaterNow.Click += (s, e) => ExecuteCareAction("Sulama");
 
-            var btnFertilize = new SimpleButton
+            var btnCustomCare = new SimpleButton
             {
-                Text = "🌱 Gübrele",
-                Size = new Size(110, 32),
-                Margin = new Padding(0, 0, 8, 0)
+                Text = "📝 Özel Bakım",
+                Size = new Size(115, 32),
+                Margin = new Padding(0, 0, 6, 0)
             };
-            btnFertilize.Click += (s, e) => ExecuteCareAction("Gübreleme");
+            btnCustomCare.Click += BtnCustomCare_Click;
 
             var btnDeletePlant = new SimpleButton
             {
                 Text = "🗑 Sil",
-                Size = new Size(85, 32),
-                Margin = new Padding(0, 0, 8, 0)
+                Size = new Size(75, 32),
+                Margin = new Padding(0, 0, 6, 0)
             };
             btnDeletePlant.Click += BtnDeletePlant_Click;
 
             var btnExportExcel = new SimpleButton
             {
-                Text = "📊 Excel Aktar",
-                Size = new Size(120, 32),
-                Margin = new Padding(0, 0, 8, 0)
+                Text = "📊 Excel",
+                Size = new Size(85, 32),
+                Margin = new Padding(0, 0, 6, 0)
             };
             btnExportExcel.Click += BtnExportExcel_Click;
 
+            var btnLoadDemo = new SimpleButton
+            {
+                Text = "📦 Demo Veri",
+                Size = new Size(105, 32),
+                Margin = new Padding(0, 0, 6, 0)
+            };
+            btnLoadDemo.Click += BtnLoadDemo_Click;
+
             topPanel.Controls.AddRange(new Control[]
             {
-                lblSeason, _cmbSeasonStrategy, btnAddPlant, btnEditPlant, btnWaterNow, btnFertilize, btnDeletePlant, btnExportExcel
+                lblSeason, _cmbSeasonStrategy, btnAddPlant, btnEditPlant, btnWaterNow, btnCustomCare, btnDeletePlant, btnExportExcel, btnLoadDemo
             });
 
-            // 2. ALT DURUM BARI (Canlı İstatistik Özeti)
+            // 2. ARAMA VE ÇOKLU FİLTRELEME ÇUBUĞU
+            var filterPanel = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                Height = 46,
+                Padding = new Padding(12, 6, 12, 6),
+                WrapContents = false,
+                BackColor = Color.FromArgb(245, 247, 250)
+            };
+
+            var lblSearch = new LabelControl
+            {
+                Text = "🔍 Hızlı Arama:",
+                Margin = new Padding(0, 6, 6, 0),
+                Appearance = { Font = new Font("Segoe UI", 9f, FontStyle.Bold) }
+            };
+
+            _txtSearch = new TextEdit
+            {
+                Size = new Size(220, 26),
+                Margin = new Padding(0, 2, 16, 0)
+            };
+            _txtSearch.Properties.NullValuePrompt = "Bitki adı, tür veya konum yazın...";
+            _txtSearch.EditValueChanged += (s, e) => RefreshPlantGrid();
+
+            var lblCatFilter = new LabelControl
+            {
+                Text = "Kategori:",
+                Margin = new Padding(0, 6, 6, 0),
+                Appearance = { Font = new Font("Segoe UI", 9f, FontStyle.Bold) }
+            };
+
+            _cmbFilterCategory = new ComboBoxEdit
+            {
+                Size = new Size(140, 26),
+                Margin = new Padding(0, 2, 16, 0)
+            };
+            _cmbFilterCategory.Properties.Items.AddRange(new object[] { "Tümü", "İç Mekan", "Dış Mekan", "Sukulent" });
+            _cmbFilterCategory.Properties.TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
+            _cmbFilterCategory.SelectedIndex = 0;
+            _cmbFilterCategory.SelectedIndexChanged += (s, e) => RefreshPlantGrid();
+
+            var lblStatusFilter = new LabelControl
+            {
+                Text = "Bakım / Sağlık Filtresi:",
+                Margin = new Padding(0, 6, 6, 0),
+                Appearance = { Font = new Font("Segoe UI", 9f, FontStyle.Bold) }
+            };
+
+            _cmbFilterStatus = new ComboBoxEdit
+            {
+                Size = new Size(185, 26),
+                Margin = new Padding(0, 2, 12, 0)
+            };
+            _cmbFilterStatus.Properties.Items.AddRange(new object[]
+            {
+                "Tümü",
+                "Sulaması Gecikenler",
+                "Bugün Sulanacaklar",
+                "Dikkat / Kritik Durum"
+            });
+            _cmbFilterStatus.Properties.TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
+            _cmbFilterStatus.SelectedIndex = 0;
+            _cmbFilterStatus.SelectedIndexChanged += (s, e) => RefreshPlantGrid();
+
+            var btnClearFilters = new SimpleButton
+            {
+                Text = "Filtreyi Sıfırla",
+                Size = new Size(110, 28),
+                Margin = new Padding(0, 1, 0, 0)
+            };
+            btnClearFilters.Click += (s, e) =>
+            {
+                _txtSearch.Text = string.Empty;
+                _cmbFilterCategory.SelectedIndex = 0;
+                _cmbFilterStatus.SelectedIndex = 0;
+                RefreshPlantGrid();
+            };
+
+            filterPanel.Controls.AddRange(new Control[]
+            {
+                lblSearch, _txtSearch, lblCatFilter, _cmbFilterCategory, lblStatusFilter, _cmbFilterStatus, btnClearFilters
+            });
+
+            // 3. ALT DURUM BARI (Canlı İstatistik Özeti)
             var bottomPanel = new PanelControl
             {
                 Dock = DockStyle.Bottom,
@@ -152,7 +249,7 @@ namespace PlantCareAutomation
             };
             bottomPanel.Controls.Add(_lblSummaryStats);
 
-            // 3. ANA BÖLÜNMÜŞ GÖVDE (Sol: Bitki Listesi | Sağ: AI Doktoru + Grafik + Bakım Geçmişi)
+            // 4. ANA BÖLÜNMÜŞ GÖVDE (Sol: Bitki Listesi | Sağ: AI Doktoru + Grafik + Bakım Geçmişi)
             var splitMain = new SplitContainerControl
             {
                 Dock = DockStyle.Fill,
@@ -180,9 +277,9 @@ namespace PlantCareAutomation
                 ColumnCount = 1,
                 Padding = new Padding(6)
             };
-            rightLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 44f)); // Gemini AI Paneli
-            rightLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 30f)); // DevExpress ChartControl
-            rightLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 26f)); // CareLogs Tablosu
+            rightLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 44f));
+            rightLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 30f));
+            rightLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 26f));
 
             // Sağ-Üst: Gemini AI Bitki Doktoru Kutusu
             var grpAi = new GroupControl
@@ -259,7 +356,9 @@ namespace PlantCareAutomation
 
             splitMain.Panel2.Controls.Add(rightLayout);
 
+            // Dock ekleme sırası: Fill en önce, Top paneller alttan üste doğru
             Controls.Add(splitMain);
+            Controls.Add(filterPanel);
             Controls.Add(topPanel);
             Controls.Add(bottomPanel);
 
@@ -272,7 +371,7 @@ namespace PlantCareAutomation
 
             var plants = _plantManager.GetAllPlants();
 
-            var displayList = plants.Select(p =>
+            var allDisplayItems = plants.Select(p =>
             {
                 DateTime nextWater = _plantManager.GetNextWateringDate(p);
                 int daysLeft = (nextWater.Date - DateTime.Now.Date).Days;
@@ -302,22 +401,47 @@ namespace PlantCareAutomation
                 };
             }).ToList();
 
-            _gridPlants.DataSource = displayList;
+            // Çoklu Filtreleme ve Arama Uygula
+            string searchText = (_txtSearch?.Text ?? string.Empty).Trim().ToLowerInvariant();
+            string selectedCat = _cmbFilterCategory?.SelectedItem?.ToString() ?? "Tümü";
+            string selectedStatus = _cmbFilterStatus?.SelectedItem?.ToString() ?? "Tümü";
+
+            var filteredList = allDisplayItems.Where(item =>
+            {
+                bool matchSearch = string.IsNullOrEmpty(searchText) ||
+                                   item.Ad.ToLowerInvariant().Contains(searchText) ||
+                                   item.Tur.ToLowerInvariant().Contains(searchText) ||
+                                   item.Konum.ToLowerInvariant().Contains(searchText);
+
+                bool matchCategory = selectedCat == "Tümü" || item.Kategori == selectedCat;
+
+                bool matchStatus = selectedStatus switch
+                {
+                    "Sulaması Gecikenler" => item.KalanGun < 0,
+                    "Bugün Sulanacaklar" => item.KalanGun == 0,
+                    "Dikkat / Kritik Durum" => item.Saglik is "Dikkat Gerektiriyor" or "Kritik" or "Tedavi Altında",
+                    _ => true
+                };
+
+                return matchSearch && matchCategory && matchStatus;
+            }).ToList();
+
+            _gridPlants.DataSource = filteredList;
             _gridViewPlants.PopulateColumns();
 
             if (_gridViewPlants.Columns["Id"] != null) _gridViewPlants.Columns["Id"].Visible = false;
             if (_gridViewPlants.Columns["KalanGun"] != null) _gridViewPlants.Columns["KalanGun"].Visible = false;
             _gridViewPlants.BestFitColumns();
 
-            int overdueCount = displayList.Count(x => x.KalanGun < 0);
-            int todayCount = displayList.Count(x => x.KalanGun == 0);
+            int overdueCount = allDisplayItems.Count(x => x.KalanGun < 0);
+            int todayCount = allDisplayItems.Count(x => x.KalanGun == 0);
             _lblSummaryStats.Text =
-                $"Toplam Bitki: {displayList.Count}   |   " +
+                $"Gösterilen / Toplam Bitki: {filteredList.Count} / {allDisplayItems.Count}   |   " +
                 $"Sulaması Geciken: {overdueCount}   |   " +
                 $"Bugün Sulanacak: {todayCount}   |   " +
                 $"Aktif Algoritma: {_plantManager.CurrentStrategyName}";
 
-            UpdateCategoryChart(displayList);
+            UpdateCategoryChart(allDisplayItems);
             LoadSelectedPlantLogs();
         }
 
@@ -405,6 +529,33 @@ namespace PlantCareAutomation
             _plantManager.RecordCareAction(selected.Id, actionType);
             RefreshPlantGrid();
             XtraMessageBox.Show($"{selected.Ad} için '{actionType}' kaydı başarıyla işlendi.", "Bakım Tamamlandı", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        private void BtnCustomCare_Click(object? sender, EventArgs e)
+        {
+            var selected = GetSelectedPlantDto();
+            if (selected == null)
+            {
+                XtraMessageBox.Show("Lütfen bakım kaydı eklemek istediğiniz bitkiyi tablodan seçin.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            using var careForm = new UI.AddCareLogForm(selected.Ad);
+            if (careForm.ShowDialog(this) == DialogResult.OK)
+            {
+                _plantManager.RecordCareAction(selected.Id, careForm.SelectedActionType, careForm.ActionDescription);
+                RefreshPlantGrid();
+            }
+        }
+
+        private void BtnLoadDemo_Click(object? sender, EventArgs e)
+        {
+            int added = _plantManager.LoadExtendedDemoData();
+            RefreshPlantGrid();
+            if (added > 0)
+                XtraMessageBox.Show($"{added} adet yeni örnek bitki ve bakım kaydı veritabanına eklendi.", "Demo Veri Yüklendi", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            else
+                XtraMessageBox.Show("Tüm örnek demo bitkiler zaten veritabanında mevcut.", "Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         private void BtnDeletePlant_Click(object? sender, EventArgs e)

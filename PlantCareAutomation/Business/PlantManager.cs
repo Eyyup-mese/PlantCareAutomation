@@ -47,6 +47,15 @@ namespace PlantCareAutomation.Business
                 .ToList();
         }
 
+        // Id'ye göre tek bir bitkiyi getirir (Düzenleme formu için)
+        public Plant? GetPlantById(int plantId)
+        {
+            using var context = new PlantCareDbContext();
+            return context.Plants
+                .Include(p => p.CareLogs)
+                .FirstOrDefault(p => p.Id == plantId);
+        }
+
         // Yeni bitki ekler
         public void AddPlant(Plant plant)
         {
@@ -61,14 +70,6 @@ namespace PlantCareAutomation.Business
             using var context = new PlantCareDbContext();
             context.Plants.Update(plant);
             context.SaveChanges();
-        }
-        // Id'ye göre tek bir bitkiyi getirir (Düzenleme formu için)
-        public Plant? GetPlantById(int plantId)
-        {
-            using var context = new PlantCareDbContext();
-            return context.Plants
-                .Include(p => p.CareLogs)
-                .FirstOrDefault(p => p.Id == plantId);
         }
 
         // İş Kuralı Motoru: Aktif sulama stratejisine göre gecikme gününü hesaplar
@@ -111,6 +112,7 @@ namespace PlantCareAutomation.Business
 
             return updatedCount;
         }
+
         // Bitkiyi siler
         public void DeletePlant(int plantId)
         {
@@ -123,7 +125,7 @@ namespace PlantCareAutomation.Business
             }
         }
 
-        // Tek tıkla bakım işlemi (Sulama, Gübreleme, Budama vb.) uygular ve geçmişe kaydeder
+        // Tek tıkla veya açıklamalı bakım işlemi uygular ve geçmişe kaydeder
         public void RecordCareAction(int plantId, string actionType, string? description = null)
         {
             using var context = new PlantCareDbContext();
@@ -163,7 +165,7 @@ namespace PlantCareAutomation.Business
         public void SeedInitialDataIfEmpty()
         {
             using var context = new PlantCareDbContext();
-            context.Database.Migrate(); // Veritabanı yoksa otomatik oluşturur
+            context.Database.Migrate();
 
             if (context.Plants.Any()) return;
 
@@ -175,7 +177,7 @@ namespace PlantCareAutomation.Business
                     Species = "Monstera Deliciosa",
                     Location = "Salon Pencere Önü",
                     LastWateredDate = DateTime.Now.AddDays(-6),
-                    BaseWateringIntervalDays = 5, // Gecikmiş sulama örneği
+                    BaseWateringIntervalDays = 5,
                     RequiresMisting = true,
                     IdealHumidityPercent = 65,
                     HealthStatus = "Sağlıklı",
@@ -221,7 +223,6 @@ namespace PlantCareAutomation.Business
             context.Plants.AddRange(samplePlants);
             context.SaveChanges();
 
-            // Örnek bakım geçmişi kaydı
             context.CareLogs.Add(new CareLog
             {
                 PlantId = samplePlants[0].Id,
@@ -230,6 +231,107 @@ namespace PlantCareAutomation.Business
                 Description = "Sıvı yeşil yapraklı bitki besini verildi."
             });
             context.SaveChanges();
+        }
+
+        // Filtreleme ve grafik testleri için zengin demo veri seti yükler
+        public int LoadExtendedDemoData()
+        {
+            using var context = new PlantCareDbContext();
+            var existingNames = context.Plants.Select(p => p.Name).ToHashSet();
+
+            var extraPlants = new List<Plant>
+            {
+                new IndoorPlant
+                {
+                    Name = "Areka Palmiyesi",
+                    Species = "Dypsis Lutescens",
+                    Location = "Salon Köşesi",
+                    LastWateredDate = DateTime.Now.AddDays(-5),
+                    BaseWateringIntervalDays = 4,
+                    RequiresMisting = true,
+                    IdealHumidityPercent = 60,
+                    HealthStatus = "Dikkat Gerektiriyor",
+                    Notes = "Kuru havada yaprak uçları kahverengileşebilir."
+                },
+                new IndoorPlant
+                {
+                    Name = "Barış Çiçeği",
+                    Species = "Spathiphyllum Wallisii",
+                    Location = "Yatak Odası",
+                    LastWateredDate = DateTime.Now.AddDays(-2),
+                    BaseWateringIntervalDays = 5,
+                    RequiresMisting = true,
+                    IdealHumidityPercent = 70,
+                    HealthStatus = "Sağlıklı",
+                    Notes = "Susadığında yapraklarını hafifçe aşağı eğer."
+                },
+                new OutdoorPlant
+                {
+                    Name = "Balkon Biberiyesi",
+                    Species = "Salvia Rosmarinus",
+                    Location = "Güney Balkon",
+                    LastWateredDate = DateTime.Now.AddDays(-6),
+                    BaseWateringIntervalDays = 3,
+                    SunExposure = "Tam Güneş",
+                    IsFrostResistant = true,
+                    HealthStatus = "Kritik",
+                    Notes = "Hava sirkülasyonu yüksek güneşli alan sever."
+                },
+                new OutdoorPlant
+                {
+                    Name = "Ortanca Çalısı",
+                    Species = "Hydrangea Macrophylla",
+                    Location = "Kuzey Teras",
+                    LastWateredDate = DateTime.Now.AddDays(-1),
+                    BaseWateringIntervalDays = 3,
+                    SunExposure = "Yarı Gölge",
+                    IsFrostResistant = false,
+                    HealthStatus = "Sağlıklı",
+                    Notes = "Öğle güneşinden korunmalı, nemli toprak sever."
+                },
+                new Succulent
+                {
+                    Name = "Aloe Vera",
+                    Species = "Aloe Barbadensis Miller",
+                    Location = "Mutfak Penceresi",
+                    LastWateredDate = DateTime.Now.AddDays(-8),
+                    BaseWateringIntervalDays = 12,
+                    HasDrainageHole = true,
+                    HealthStatus = "Sağlıklı",
+                    Notes = "Aydınlık pencere önü ve geçirgen kaktüs toprağı ister."
+                },
+                new Succulent
+                {
+                    Name = "Tavşan Kulağı Kaktüs",
+                    Species = "Opuntia Microdasys",
+                    Location = "Çalışma Odası",
+                    LastWateredDate = DateTime.Now.AddDays(-15),
+                    BaseWateringIntervalDays = 14,
+                    HasDrainageHole = true,
+                    HealthStatus = "Sağlıklı",
+                    Notes = "Kışın neredeyse hiç sulama istemez."
+                }
+            };
+
+            var toAdd = extraPlants.Where(p => !existingNames.Contains(p.Name)).ToList();
+            if (toAdd.Count == 0) return 0;
+
+            context.Plants.AddRange(toAdd);
+            context.SaveChanges();
+
+            foreach (var plant in toAdd)
+            {
+                context.CareLogs.Add(new CareLog
+                {
+                    PlantId = plant.Id,
+                    ActionType = "Sulama",
+                    ActionDate = plant.LastWateredDate,
+                    Description = "Rutin sulama tamamlandı."
+                });
+            }
+            context.SaveChanges();
+
+            return toAdd.Count;
         }
     }
 }
