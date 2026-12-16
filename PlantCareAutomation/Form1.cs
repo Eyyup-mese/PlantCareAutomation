@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using DevExpress.XtraCharts;
@@ -30,6 +31,10 @@ namespace PlantCareAutomation
         private TextEdit _txtApiKey = null!;
         private SimpleButton _btnAskAi = null!;
 
+        // Gün 7: Multimodal Fotoğraf Seçimi
+        private string? _selectedImagePath;
+        private LabelControl _lblSelectedImage = null!;
+
         // Gün 6: Arama ve Filtreleme Kontrolleri
         private TextEdit _txtSearch = null!;
         private ComboBoxEdit _cmbFilterCategory = null!;
@@ -43,6 +48,7 @@ namespace PlantCareAutomation
 
         private void Form1_Load(object? sender, EventArgs e)
         {
+            _txtApiKey.Text = AppSettingsService.LoadApiKey();
             _plantManager.SeedInitialDataIfEmpty();
             RefreshPlantGrid();
         }
@@ -56,7 +62,7 @@ namespace PlantCareAutomation
 
             Controls.Clear();
 
-            // 1. ÜST ARAÇ ÇUBUĞU (Strateji Seçimi ve Ana İşlem Butonları)
+            // 1. ÜST ARAÇ ÇUBUĞU
             var topPanel = new FlowLayoutPanel
             {
                 Dock = DockStyle.Top,
@@ -235,7 +241,7 @@ namespace PlantCareAutomation
                 lblSearch, _txtSearch, lblCatFilter, _cmbFilterCategory, lblStatusFilter, _cmbFilterStatus, btnClearFilters
             });
 
-            // 3. ALT DURUM BARI (Canlı İstatistik Özeti)
+            // 3. ALT DURUM BARI
             var bottomPanel = new PanelControl
             {
                 Dock = DockStyle.Bottom,
@@ -249,15 +255,15 @@ namespace PlantCareAutomation
             };
             bottomPanel.Controls.Add(_lblSummaryStats);
 
-            // 4. ANA BÖLÜNMÜŞ GÖVDE (Sol: Bitki Listesi | Sağ: AI Doktoru + Grafik + Bakım Geçmişi)
+            // 4. ANA BÖLÜNMÜŞ GÖVDE
             var splitMain = new SplitContainerControl
             {
                 Dock = DockStyle.Fill,
                 FixedPanel = SplitFixedPanel.Panel2,
-                SplitterPosition = 470
+                SplitterPosition = 490
             };
 
-            // SOL PANEL: DevExpress GridControl (Bitki Envanteri)
+            // SOL PANEL: DevExpress GridControl
             _gridPlants = new GridControl { Dock = DockStyle.Fill };
             _gridViewPlants = new GridView(_gridPlants);
             _gridPlants.MainView = _gridViewPlants;
@@ -269,7 +275,7 @@ namespace PlantCareAutomation
             _gridViewPlants.DoubleClick += (s, e) => OpenEditPlantDialog();
             splitMain.Panel1.Controls.Add(_gridPlants);
 
-            // SAĞ PANEL: Üstte AI Doktoru, Ortada Grafik, Altta Bakım Geçmişi
+            // SAĞ PANEL
             var rightLayout = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -277,14 +283,14 @@ namespace PlantCareAutomation
                 ColumnCount = 1,
                 Padding = new Padding(6)
             };
-            rightLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 44f));
-            rightLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 30f));
-            rightLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 26f));
+            rightLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 48f));
+            rightLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 27f));
+            rightLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 25f));
 
-            // Sağ-Üst: Gemini AI Bitki Doktoru Kutusu
+            // Sağ-Üst: Gemini AI Bitki Doktoru Kutusu (Multimodal Görsel + Metin)
             var grpAi = new GroupControl
             {
-                Text = "🤖 Gemini AI Bitki Doktoru ve Bakım Asistanı",
+                Text = "🤖 Gemini AI Bitki Doktoru (Multimodal Görsel & Metin Teşhisi)",
                 Dock = DockStyle.Fill,
                 Padding = new Padding(8)
             };
@@ -296,12 +302,13 @@ namespace PlantCareAutomation
                 ColumnCount = 2,
                 RowCount = 1
             };
-            aiTopRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 68f));
-            aiTopRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 32f));
+            aiTopRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 66f));
+            aiTopRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 34f));
 
             _txtApiKey = new TextEdit { Dock = DockStyle.Fill };
-            _txtApiKey.Properties.NullValuePrompt = "Gemini API Key (Opsiyonel)";
+            _txtApiKey.Properties.NullValuePrompt = "Gemini API Key (Otomatik kaydedilir)";
             _txtApiKey.Properties.PasswordChar = '*';
+            _txtApiKey.Leave += (s, e) => AppSettingsService.SaveApiKey(_txtApiKey.Text);
 
             _btnAskAi = new SimpleButton
             {
@@ -315,10 +322,50 @@ namespace PlantCareAutomation
             aiTopRow.Controls.Add(_txtApiKey, 0, 0);
             aiTopRow.Controls.Add(_btnAskAi, 1, 0);
 
+            // Fotoğraf Seçme Şeridi
+            var imageRow = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                Height = 32,
+                Padding = new Padding(0, 3, 0, 2),
+                WrapContents = false
+            };
+
+            var btnSelectImage = new SimpleButton
+            {
+                Text = "📷 Yaprak Fotoğrafı Seç",
+                Size = new Size(145, 25),
+                Margin = new Padding(0, 0, 6, 0)
+            };
+            btnSelectImage.Click += BtnSelectImage_Click;
+
+            var btnClearImage = new SimpleButton
+            {
+                Text = "✖",
+                Size = new Size(28, 25),
+                Margin = new Padding(0, 0, 8, 0),
+                ToolTip = "Seçili fotoğrafı kaldır"
+            };
+            btnClearImage.Click += (s, e) =>
+            {
+                _selectedImagePath = null;
+                _lblSelectedImage.Text = "Görsel eklenmedi (Opsiyonel)";
+                _lblSelectedImage.Appearance.ForeColor = Color.Gray;
+            };
+
+            _lblSelectedImage = new LabelControl
+            {
+                Text = "Görsel eklenmedi (Opsiyonel)",
+                Margin = new Padding(0, 5, 0, 0),
+                Appearance = { ForeColor = Color.Gray, Font = new Font("Segoe UI", 8.5f, FontStyle.Italic) }
+            };
+
+            imageRow.Controls.AddRange(new Control[] { btnSelectImage, btnClearImage, _lblSelectedImage });
+
             _txtSymptom = new MemoEdit
             {
                 Dock = DockStyle.Top,
-                Height = 52
+                Height = 46
             };
             _txtSymptom.Properties.NullValuePrompt = "Gözlemlenen belirtiyi yazın (Örn: Alt yapraklarda sararma ve uçlarda kuruma var)...";
 
@@ -331,13 +378,14 @@ namespace PlantCareAutomation
 
             grpAi.Controls.Add(_txtAiResult);
             grpAi.Controls.Add(_txtSymptom);
+            grpAi.Controls.Add(imageRow);
             grpAi.Controls.Add(aiTopRow);
 
-            // Sağ-Orta: DevExpress ChartControl (Kategori Dağılımı)
+            // Sağ-Orta: DevExpress ChartControl
             _chartDistribution = new ChartControl { Dock = DockStyle.Fill };
             _chartDistribution.Titles.Add(new ChartTitle { Text = "Bitki Kategori Dağılımı", Font = new Font("Segoe UI", 10f, FontStyle.Bold) });
 
-            // Sağ-Alt: Seçili Bitkinin Bakım Geçmişi (CareLogs)
+            // Sağ-Alt: Bakım Geçmişi
             var grpLogs = new GroupControl
             {
                 Text = "📋 Seçili Bitkinin Bakım Geçmişi (CareLogs)",
@@ -356,13 +404,28 @@ namespace PlantCareAutomation
 
             splitMain.Panel2.Controls.Add(rightLayout);
 
-            // Dock ekleme sırası: Fill en önce, Top paneller alttan üste doğru
             Controls.Add(splitMain);
             Controls.Add(filterPanel);
             Controls.Add(topPanel);
             Controls.Add(bottomPanel);
 
             Load += Form1_Load;
+        }
+
+        private void BtnSelectImage_Click(object? sender, EventArgs e)
+        {
+            using var ofd = new OpenFileDialog
+            {
+                Title = "Bitki / Yaprak Fotoğrafı Seçin",
+                Filter = "Resim Dosyaları (*.jpg;*.jpeg;*.png;*.webp)|*.jpg;*.jpeg;*.png;*.webp"
+            };
+
+            if (ofd.ShowDialog(this) == DialogResult.OK)
+            {
+                _selectedImagePath = ofd.FileName;
+                _lblSelectedImage.Text = $"📎 {Path.GetFileName(_selectedImagePath)}";
+                _lblSelectedImage.Appearance.ForeColor = Color.FromArgb(25, 118, 210);
+            }
         }
 
         private void RefreshPlantGrid()
@@ -401,7 +464,6 @@ namespace PlantCareAutomation
                 };
             }).ToList();
 
-            // Çoklu Filtreleme ve Arama Uygula
             string searchText = (_txtSearch?.Text ?? string.Empty).Trim().ToLowerInvariant();
             string selectedCat = _cmbFilterCategory?.SelectedItem?.ToString() ?? "Tümü";
             string selectedStatus = _cmbFilterStatus?.SelectedItem?.ToString() ?? "Tümü";
@@ -630,13 +692,17 @@ namespace PlantCareAutomation
             var plant = _plantManager.GetAllPlants().FirstOrDefault(p => p.Id == selected.Id);
             if (plant == null) return;
 
+            AppSettingsService.SaveApiKey(_txtApiKey.Text);
+
             _btnAskAi.Enabled = false;
-            _txtAiResult.Text = "Gemini AI bitki verilerini analiz ediyor, lütfen bekleyin...";
+            _txtAiResult.Text = string.IsNullOrWhiteSpace(_selectedImagePath)
+                ? "Gemini AI bitki verilerini analiz ediyor, lütfen bekleyin..."
+                : "Gemini AI bitki verilerini ve yüklenen yaprak fotoğrafını analiz ediyor, lütfen bekleyin...";
 
             try
             {
                 var geminiService = new GeminiService(_txtApiKey.Text);
-                string advice = await geminiService.DiagnoseAndAdviseAsync(plant, _txtSymptom.Text);
+                string advice = await geminiService.DiagnoseAndAdviseAsync(plant, _txtSymptom.Text, _selectedImagePath);
                 _txtAiResult.Text = advice;
             }
             finally
