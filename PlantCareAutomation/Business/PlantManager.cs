@@ -161,6 +161,16 @@ namespace PlantCareAutomation.Business
                 .ToList();
         }
 
+        // Analitik grafikleri için tüm bitkilerin bakım kayıtlarını getirir
+        public List<CareLog> GetAllCareLogs()
+        {
+            using var context = new PlantCareDbContext();
+            return context.CareLogs
+                .Include(c => c.Plant)
+                .OrderByDescending(c => c.ActionDate)
+                .ToList();
+        }
+
         // Uygulama ilk açıldığında veritabanı boşsa 4 örnek bitki ve bakım kaydı ekler
         public void SeedInitialDataIfEmpty()
         {

@@ -152,9 +152,42 @@ namespace PlantCareAutomation
             };
             btnLoadDemo.Click += BtnLoadDemo_Click;
 
+            // Gün 8: Analitik ve PDF Raporlama Butonları
+            var btnAnalytics = new SimpleButton
+            {
+                Text = "📈 Analitik",
+                Size = new Size(95, 32),
+                Margin = new Padding(0, 0, 6, 0)
+            };
+            btnAnalytics.Click += (s, e) =>
+            {
+                using var analyticsForm = new UI.AnalyticsForm(_plantManager);
+                analyticsForm.ShowDialog(this);
+            };
+
+            var btnExportPdf = new SimpleButton
+            {
+                Text = "📄 PDF",
+                Size = new Size(75, 32),
+                Margin = new Padding(0, 0, 6, 0)
+            };
+            btnExportPdf.Click += (s, e) =>
+            {
+                using var sfd = new SaveFileDialog
+                {
+                    Filter = "PDF Dosyası (*.pdf)|*.pdf",
+                    FileName = $"Bitki_Envanter_Raporu_{DateTime.Now:yyyyMMdd}.pdf"
+                };
+                if (sfd.ShowDialog(this) == DialogResult.OK)
+                {
+                    _gridPlants.ExportToPdf(sfd.FileName);
+                    XtraMessageBox.Show("PDF raporu başarıyla oluşturuldu.", "PDF Dışa Aktarım", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+            };
+
             topPanel.Controls.AddRange(new Control[]
             {
-                lblSeason, _cmbSeasonStrategy, btnAddPlant, btnEditPlant, btnWaterNow, btnCustomCare, btnDeletePlant, btnExportExcel, btnLoadDemo
+                lblSeason, _cmbSeasonStrategy, btnAddPlant, btnEditPlant, btnWaterNow, btnCustomCare, btnDeletePlant, btnExportExcel, btnLoadDemo, btnAnalytics, btnExportPdf
             });
 
             // 2. ARAMA VE ÇOKLU FİLTRELEME ÇUBUĞU
